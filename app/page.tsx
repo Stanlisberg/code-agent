@@ -15,16 +15,16 @@ export default function Home() {
           Multi-Agent Coding Interface
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Claude Code • Codex • Gemini CLI
+          Groq • Codex • Meta Llama
         </p>
       </header>
 
       {/* Agent Panels */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-0.5 bg-border overflow-hidden">
         <AgentPanel
-          agent={agents.claude}
+          agent={agents.groq}
           color="claude"
-          onSubmit={(prompt, files) => submitToAgent("claude", prompt, files)}
+          onSubmit={(prompt, files) => submitToAgent("groq", prompt, files)}
         />
         <AgentPanel
           agent={agents.codex}
@@ -32,9 +32,9 @@ export default function Home() {
           onSubmit={(prompt, files) => submitToAgent("codex", prompt, files)}
         />
         <AgentPanel
-          agent={agents.gemini}
+          agent={agents.llama}
           color="gemini"
-          onSubmit={(prompt, files) => submitToAgent("gemini", prompt, files)}
+          onSubmit={(prompt, files) => submitToAgent("llama", prompt, files)}
         />
       </div>
 
@@ -42,16 +42,13 @@ export default function Home() {
       <div className="border-t border-border">
         {/* <PromptInput onSubmit={submitToAll} /> */}
         <PromptInput
-          // onSubmit={(prompt, files) => {
-          //   console.log("🏠 Home received submit:", prompt); // 🔥 ADD THIS
-          //   submitToAll(prompt, files);
-          // }}
-          onSubmit={(prompt, files) => submitToAgent("gemini", prompt, files)}
+          onSubmit={(prompt, files) => {
+            console.log("🏠 Home received submit:", prompt); // 🔥 ADD THIS
+            submitToAll(prompt, files);
+          }}
+          // onSubmit={(prompt, files) => submitToAgent("gemini", prompt, files)}
         />
       </div>
     </main>
   );
 }
-
-
-

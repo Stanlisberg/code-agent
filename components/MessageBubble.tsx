@@ -3,6 +3,7 @@
 import { Message } from "@/store/agentStore";
 import { cn } from "@/lib/utils";
 import { User, Bot, Paperclip, AlertCircle } from "lucide-react";
+import { ThreeDots } from "react-loader-spinner";
 
 interface MessageBubbleProps {
   message: Message;
@@ -17,8 +18,6 @@ const bgClasses = {
 
 export function MessageBubble({ message, color }: MessageBubbleProps) {
   const isUser = message.role === "user";
-
-  console.log("Error Message:", message);
   return (
     <div className={cn("flex gap-3", isUser && "flex-row-reverse")}>
       <div
@@ -86,7 +85,7 @@ export function MessageBubble({ message, color }: MessageBubbleProps) {
                   />
                 ) : (
                   // <Paperclip className="w-3 h-3" />
-                  ''
+                  ""
                 )}
                 <span className="truncate max-w-[100px]">{file.name}</span>
               </div>
@@ -98,7 +97,12 @@ export function MessageBubble({ message, color }: MessageBubbleProps) {
         <div className="text-sm whitespace-pre-wrap terminal-output">
           {message.content}
           {message.isStreaming && !message.error && (
-            <span className="inline-block w-2 h-4 ml-1 bg-foreground animate-pulse" />
+            <ThreeDots
+              height="30"
+              width="30"
+              color="#fff"
+              ariaLabel="loading"
+            />
           )}
         </div>
 

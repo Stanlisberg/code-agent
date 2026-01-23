@@ -1,8 +1,7 @@
-//
-
+import { showErrorToast } from "@/utils/toast";
 import { create } from "zustand";
 
-export type AgentType = "claude" | "codex" | "gemini";
+export type AgentType = "groq" | "codex" | "llama";
 export type ToolCallStatus = "pending" | "running" | "completed" | "error";
 
 export interface ToolCall {
@@ -52,7 +51,7 @@ interface AgentStore {
   ) => Promise<void>;
   submitToAll: (prompt: string, files?: File[]) => Promise<void>;
   addMessage: (agent: AgentType, message: Message) => void;
-  updateMessage: (agent: AgentType, messageId: string, content: string) => void; // Add this
+  updateMessage: (agent: AgentType, messageId: string, content: string) => void;
   updateToolCall: (agent: AgentType, toolCall: ToolCall) => void;
   setProcessing: (agent: AgentType, processing: boolean) => void;
   setConnected: (agent: AgentType, connected: boolean) => void;
@@ -69,9 +68,9 @@ const initialAgentState = (name: string, type: AgentType): AgentState => ({
 
 export const useAgentStore = create<AgentStore>((set, get) => ({
   agents: {
-    claude: initialAgentState("Claude Code", "claude"),
+    groq: initialAgentState("Groq Agent", "groq"),
     codex: initialAgentState("OpenAI Codex", "codex"),
-    gemini: initialAgentState("Gemini CLI", "gemini"),
+    llama: initialAgentState("Meta Llama", "llama"),
   },
 
   submitToAgent: async (agentType, prompt, files) => {
@@ -110,9 +109,6 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       formData.append("prompt", prompt);
       formData.append("agent", agentType);
       files?.forEach((f) => formData.append("files", f));
-
-      console.log(`🌐 Making API call to /api/agent...`);
-      console.log(`📍 Full URL:`, window.location.origin + '/api/agent');
 
       const response = await fetch("/api/agent", {
         method: "POST",
@@ -153,6 +149,10 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
               // Handle file diffs
             } else if (event.type === "error") {
               console.error(`Error from ${agentType}:`, event.error);
+              const errorMessage =
+                event?.error?.error?.message || "Failed to get response.";
+
+              showErrorToast(`${agentType} error: ${errorMessage}`);
             }
           } catch (e) {
             console.error("Failed to parse SSE data:", e, "Data:", data);
@@ -186,6 +186,8 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       const errorMessage =
         error instanceof Error ? error.message : "Unknown error";
 
+      showErrorToast(`${agentType} failed: ${errorMessage}`);
+
       set((state) => ({
         agents: {
           ...state.agents,
@@ -206,7 +208,6 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       }));
     } finally {
       setProcessing(agentType, false);
-      // Clear current tool calls
       set((state) => ({
         agents: {
           ...state.agents,
@@ -222,9 +223,9 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
   submitToAll: async (prompt, files) => {
     const { submitToAgent } = get();
     await Promise.all([
-      submitToAgent("claude", prompt, files),
+      submitToAgent("groq", prompt, files),
       submitToAgent("codex", prompt, files),
-      submitToAgent("gemini", prompt, files),
+      submitToAgent("llama", prompt, files),
     ]);
   },
 
