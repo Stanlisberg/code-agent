@@ -92,11 +92,6 @@ export function createTerminalSession(
 
   const session: TerminalSession = {
     id,
-    // write: (data: string) => {
-    //   const writer = proc.stdin.getWriter();
-    //   writer.write(new TextEncoder().encode(data));
-    //   writer.releaseLock();
-    // },
     write: (data: string) => {
       proc.stdin.write(new TextEncoder().encode(data));
       proc.stdin.flush();
