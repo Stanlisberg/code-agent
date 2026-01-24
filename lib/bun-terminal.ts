@@ -27,7 +27,7 @@ interface TerminalOptions {
 const sessions = new Map<string, TerminalSession>();
 
 export function createTerminalSession(
-  options: TerminalOptions = {}
+  options: TerminalOptions = {},
 ): TerminalSession {
   const {
     shell = process.env.SHELL || "/bin/bash",
@@ -92,10 +92,14 @@ export function createTerminalSession(
 
   const session: TerminalSession = {
     id,
+    // write: (data: string) => {
+    //   const writer = proc.stdin.getWriter();
+    //   writer.write(new TextEncoder().encode(data));
+    //   writer.releaseLock();
+    // },
     write: (data: string) => {
-      const writer = proc.stdin.getWriter();
-      writer.write(new TextEncoder().encode(data));
-      writer.releaseLock();
+      proc.stdin.write(new TextEncoder().encode(data));
+      proc.stdin.flush();
     },
     resize: (newCols: number, newRows: number) => {
       // Bun doesn't have native resize support yet

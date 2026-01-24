@@ -38,12 +38,11 @@ export default function Home() {
         />
       </div>
 
-      {/* Unified Input */}
+      {/* Input  section*/}
       <div className="border-t border-border">
         {/* <PromptInput onSubmit={submitToAll} /> */}
         <PromptInput
           onSubmit={(prompt, files) => {
-            console.log("🏠 Home received submit:", prompt); // 🔥 ADD THIS
             submitToAll(prompt, files);
           }}
           // onSubmit={(prompt, files) => submitToAgent("gemini", prompt, files)}

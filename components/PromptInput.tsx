@@ -18,7 +18,6 @@ export function PromptInput({ onSubmit }: PromptInputProps) {
 
   const handleSubmit = useCallback(() => {
     if (!prompt.trim() && files.length === 0) return;
-    console.log("🎯 PromptInput submitting:", prompt); // 🔥 ADD THIS
     onSubmit(prompt, files.length > 0 ? files : undefined);
     setPrompt("");
     setFiles([]);
@@ -56,10 +55,7 @@ export function PromptInput({ onSubmit }: PromptInputProps) {
 
   return (
     <div
-      className={cn(
-        "p-4 transition-colors",
-        isDragging && "bg-accent/50"
-      )}
+      className={cn("p-4 transition-colors", isDragging && "bg-accent/50")}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -112,7 +108,7 @@ export function PromptInput({ onSubmit }: PromptInputProps) {
       </AnimatePresence>
 
       {/* Input area */}
-      <div className="flex items-end gap-3">
+      <div className="flex justify-between items-center gap-3 border border-white border-solid">
         <input
           type="file"
           ref={fileInputRef}
@@ -157,7 +153,7 @@ export function PromptInput({ onSubmit }: PromptInputProps) {
             "p-3 rounded-lg transition-all",
             prompt.trim() || files.length > 0
               ? "bg-foreground text-background hover:opacity-90"
-              : "bg-muted text-muted-foreground cursor-not-allowed"
+              : "bg-muted text-muted-foreground cursor-not-allowed",
           )}
         >
           <Send className="w-5 h-5" />
@@ -166,8 +162,7 @@ export function PromptInput({ onSubmit }: PromptInputProps) {
 
       {/* Hint */}
       <p className="text-xs text-muted-foreground mt-2 text-center">
-        Drop files here or click the paperclip to attach. Prompts are sent to
-        all three agents simultaneously.
+        All rights reserved. © 2026 Stanlisberg Dev
       </p>
     </div>
   );

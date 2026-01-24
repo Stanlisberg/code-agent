@@ -52,7 +52,6 @@ export class ClaudeAgent implements Agent {
       }
     }
 
-    // Add the prompt
     content.push({ type: "text", text: prompt });
 
     // Define tools for file operations

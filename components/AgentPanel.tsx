@@ -204,8 +204,6 @@ export function AgentPanel({ agent, color, onSubmit }: AgentPanelProps) {
   const [isExpanded, setIsExpanded] = useState(true);
 
 
-  // console.log(agent)
-
   return (
     <div className="flex flex-col h-full overflow-hidden bg-card">
       {/* Header */}
@@ -266,7 +264,7 @@ export function AgentPanel({ agent, color, onSubmit }: AgentPanelProps) {
             />
           </div>
 
-          {/* Scrollable Content */}
+          {/* Scrollable Message Content */}
           <div className="flex-1 overflow-y-auto p-4">
             {activeTab === "chat" && (
               <div className="space-y-4">

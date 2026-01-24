@@ -2,7 +2,7 @@
 
 import { Message } from "@/store/agentStore";
 import { cn } from "@/lib/utils";
-import { User, Bot, Paperclip, AlertCircle } from "lucide-react";
+import { User, Bot, AlertCircle } from "lucide-react";
 import { ThreeDots } from "react-loader-spinner";
 
 interface MessageBubbleProps {
@@ -43,26 +43,26 @@ export function MessageBubble({ message, color }: MessageBubbleProps) {
               <p className="text-sm text-red-400">{message.error}</p>
               {message.error.includes("quota") && (
                 <p className="text-xs text-red-400 mt-2">
-                  💡 Tip: Check your API key and billing status, or wait a few
+                  Check your API key and billing status, or wait a few
                   minutes before trying again.
                 </p>
               )}
               {message.error.includes("authentication") && (
                 <p className="text-xs text-red-400 mt-2">
-                  💡 Tip: Your API key may be invalid. Check your .env.local
+                  Your API key may be invalid. Check your .env.local
                   file.
                 </p>
               )}
               {message.error.includes("401") && (
                 <p className="text-xs text-red-400 mt-2">
-                  💡 Tip: Invalid API key. Make sure your .env.local has the
+                   Invalid API key. Make sure your .env.local has the
                   correct key.
                 </p>
               )}
               {message.error.includes("429") && (
                 <p className="text-xs text-red-400 mt-2">
-                  💡 Tip: Rate limit exceeded. Wait a few minutes or add credits
-                  to your account.
+                  Rate limit exceeded. Wait a few minutes or add credits
+                  to your account
                 </p>
               )}
             </div>

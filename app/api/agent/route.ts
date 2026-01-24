@@ -1,18 +1,15 @@
 import { NextRequest } from "next/server";
-import { ClaudeAgent } from "@/lib/agents/claude";
+// import { ClaudeAgent } from "@/lib/agents/claude";
 import { CodexAgent } from "@/lib/agents/codex";
-import { GeminiAgent } from "@/lib/agents/gemini";
+// import { GeminiAgent } from "@/lib/agents/gemini";
 import { OpenRouterByLlamaAgent } from "@/lib/agents/openrouter";
 import { GroqAgent } from "@/lib/agents/groq";
 
 export async function POST(request: NextRequest) {
   const formData = await request.formData();
   const prompt = formData.get("prompt") as string;
-  const agentType = formData.get("agent") as "groq" | "codex" | "gemini";
+  const agentType = formData.get("agent") as "groq" | "codex" | "llama";
   const files = formData.getAll("files") as File[];
-
-  console.log(`Received request for ${agentType}`);
-  console.log(`Prompt: ${prompt}`);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -30,7 +27,7 @@ export async function POST(request: NextRequest) {
           case "codex":
             agent = new CodexAgent();
             break;
-          case "gemini":
+          case "llama":
             agent = new OpenRouterByLlamaAgent();
             break;
         }

@@ -91,7 +91,7 @@ Always be clear, detailed, and provide actionable code that the user can execute
       // Better error handling
       const errorMessage = error?.message || String(error);
       callbacks.onContent(
-        `\n\n⚠️ Error: ${errorMessage}\n\nPlease check your API key`,
+        `\n\n Error: ${errorMessage}\n\nPlease check your API key`,
       );
       throw error;
     }

@@ -101,7 +101,7 @@ Always be clear, detailed, and provide actionable code that the user can execute
       }
     } catch (error: any) {
       const errorMessage = error?.message || String(error);
-      callbacks.onContent(`\n\n⚠️ Error: ${errorMessage}\n\n check api key`);
+      callbacks.onContent(`\n\nError: ${errorMessage}\n\n check api key`);
       throw error;
     }
   }

@@ -32,7 +32,7 @@ export function FileDiffViewer({ diffs }: FileDiffViewerProps) {
           "original",
           "modified"
         );
-        const lines = patch.split("\n").slice(4); // Skip header lines
+        const lines = patch.split("\n").slice(4); 
 
         const stats = lines.reduce(
           (acc, line) => {
