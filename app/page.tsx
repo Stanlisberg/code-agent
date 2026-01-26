@@ -45,7 +45,7 @@ export default function Home() {
           onSubmit={(prompt, files) => {
             submitToAll(prompt, files);
           }}
-          // onSubmit={(prompt, files) => submitToAgent("llama", prompt, files)}
+          // onSubmit={(prompt, files) => submitToAgent("groq", prompt, files)}
         />
       </div>
     </main>

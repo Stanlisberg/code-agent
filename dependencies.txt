@@ -1,0 +1,1 @@
+Dependencies: @anthropic-ai/sdk, @google/generative-ai, clsx, diff, framer-motion, groq-sdk, lucide-react, next, openai, react, react-dom, react-loader-spinner, react-toastify, tailwind-merge, zustand

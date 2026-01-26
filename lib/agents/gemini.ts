@@ -35,7 +35,7 @@ export class GeminiAgent implements Agent {
     // Initialize model without tools (more reliable on free tier)
     const model = this.genAI.getGenerativeModel({
       model: "gemini-1.5-flash",
-      systemInstruction: `You are an expert AI coding assistant with deep knowledge of software development. 
+      systemInstruction: `You are an expert AI coding assistant with deep knowledge of software development.
 
 When the user asks you to perform actions like reading files, writing code, or executing commands, you should:
 1. Explain what you would do
@@ -97,3 +97,4 @@ Always be clear, detailed, and provide actionable code that the user can execute
     }
   }
 }
+

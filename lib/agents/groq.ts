@@ -1,4 +1,8 @@
 import Groq from "groq-sdk";
+import * as fs from "fs/promises";
+import * as path from "path";
+import { exec } from "child_process";
+import { promisify } from "util";
 import type {
   Agent,
   FileAttachment,
@@ -7,15 +11,21 @@ import type {
   FileDiffEvent,
 } from "./types";
 
+const execAsync = promisify(exec);
+
 export class GroqAgent implements Agent {
   private client: Groq;
+  private workingDirectory: string;
+  private conversationHistory: Groq.Chat.Completions.ChatCompletionMessageParam[] =
+    [];
 
-  constructor() {
+  constructor(workingDirectory?: string) {
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
       throw new Error("GROQ_API_KEY environment variable is required");
     }
     this.client = new Groq({ apiKey });
+    this.workingDirectory = workingDirectory || process.cwd();
   }
 
   async stream(
@@ -23,21 +33,23 @@ export class GroqAgent implements Agent {
     files: FileAttachment[],
     callbacks: StreamCallbacks,
   ): Promise<void> {
-    const messages: Groq.Chat.Completions.ChatCompletionMessageParam[] = [
-      {
+    if (this.conversationHistory.length === 0) {
+      this.conversationHistory.push({
         role: "system",
-        // content: `You are an expert AI coding assistant. Use the available tools to help users with their coding tasks.`,
-        content: `You are an expert AI coding assistant with access to file system tools. 
-        IMPORTANT: When users ask you to read files, write files, or execute commands, you MUST use the provided tools instead of explaining what to do.
+        content: `You are an expert AI coding assistant with access to real file system tools. 
 
 Available tools:
-- read_file: Use this to read any file the user mentions
-- write_file: Use this to create or modify files
-- execute_command: Use this to run shell commands
+- read_file: Read any file from the file system
+- write_file: Create or modify files (creates directories automatically)
+- execute_command: Run shell commands (with security restrictions)
 
-Always use these tools when the user's request involves file operations or commands.`,
-      },
-    ];
+Working directory: ${this.workingDirectory}
+
+When users ask you to perform file operations or run commands, use these tools.
+Think step-by-step and use multiple tool calls if needed to accomplish complex tasks.
+Always use tools to perform actions - don't just explain what should be done.`,
+      });
+    }
 
     const content: Array<
       | Groq.Chat.Completions.ChatCompletionContentPartText
@@ -62,20 +74,24 @@ Always use these tools when the user's request involves file operations or comma
 
     const textContent = fileContext ? `${fileContext}\n\n${prompt}` : prompt;
     content.push({ type: "text", text: textContent });
-    messages.push({ role: "user", content });
 
+    //-- Add the user message to conversation history
+    this.conversationHistory.push({ role: "user", content });
+
+    //-- Defining the tools
     const tools: Groq.Chat.Completions.ChatCompletionTool[] = [
       {
         type: "function",
         function: {
           name: "read_file",
-          description: "Read the contents of a file",
+          description: "Read the contents of a file from the file system",
           parameters: {
             type: "object",
             properties: {
               path: {
                 type: "string",
-                description: "The file path to read",
+                description:
+                  "The file path to read (relative to working directory)",
               },
             },
             required: ["path"],
@@ -86,7 +102,8 @@ Always use these tools when the user's request involves file operations or comma
         type: "function",
         function: {
           name: "write_file",
-          description: "Write content to a file",
+          description:
+            "Write content to a file (creates directories if needed)",
           parameters: {
             type: "object",
             properties: {
@@ -107,7 +124,7 @@ Always use these tools when the user's request involves file operations or comma
         type: "function",
         function: {
           name: "execute_command",
-          description: "Execute a shell command",
+          description: "Execute a shell command in the working directory",
           parameters: {
             type: "object",
             properties: {
@@ -120,88 +137,131 @@ Always use these tools when the user's request involves file operations or comma
           },
         },
       },
+      {
+        type: "function",
+        function: {
+          name: "list_directory",
+          description: "List files and directories in a given path",
+          parameters: {
+            type: "object",
+            properties: {
+              path: {
+                type: "string",
+                description:
+                  "The directory path to list (default: current directory)",
+              },
+            },
+          },
+        },
+      },
     ];
 
-    try {
-      const requiresTools = /read|write|create|modify|execute|run|file/i.test(
-        prompt,
-      );
+    const maxIterations = 10;
+    let iteration = 0;
 
-      const response = await this.client.chat.completions.create({
-        model: "llama-3.3-70b-versatile",
-        messages,
-        tools,
-        tool_choice: requiresTools ? "required" : "auto",
-        temperature: 0.7,
-        max_tokens: 8000,
-      });
+    while (iteration < maxIterations) {
+      iteration++;
 
-      const responseMessage = response.choices[0]?.message;
-
-      console.log(
-        "Response message:",
-        JSON.stringify(responseMessage, null, 2),
-      );
-
-      if (responseMessage.tool_calls && responseMessage.tool_calls.length > 0) {
-        console.log(`Found ${responseMessage.tool_calls.length} tool calls`);
-        for (const toolCall of responseMessage.tool_calls) {
-          const toolCallData: ToolCallEvent = {
-            id: toolCall.id,
-            name: toolCall.function.name,
-            args: JSON.parse(toolCall.function.arguments),
-            status: "running",
-            timestamp: Date.now(),
-          };
-
-          // Send the tool call to frontend
-          callbacks.onToolCall(toolCallData);
-
-          // Execute the tool
-          const result = await this.executeToolCall(
-            toolCall.function.name,
-            JSON.parse(toolCall.function.arguments),
-            callbacks,
-          );
-
-          // Update tool call with result
-          callbacks.onToolCall({
-            ...toolCallData,
-            status: "completed",
-            result,
-          });
-
-          messages.push(responseMessage);
-          messages.push({
-            role: "tool",
-            tool_call_id: toolCall.id,
-            content: result,
-          });
-        }
-
-        const finalStream = await this.client.chat.completions.create({
+      try {
+        const response = await this.client.chat.completions.create({
           model: "llama-3.3-70b-versatile",
-          messages,
-          stream: true,
+          messages: this.conversationHistory,
+          tools,
+          tool_choice: "auto",
           temperature: 0.7,
           max_tokens: 8000,
         });
 
-        for await (const chunk of finalStream) {
-          const delta = chunk.choices[0]?.delta;
-          if (delta?.content) {
-            callbacks.onContent(delta.content);
-          }
+        const responseMessage = response.choices[0]?.message;
+
+        if (!responseMessage) {
+          break;
         }
-      } else {
+
+        console.log(
+          `[Iteration ${iteration}] Response:`,
+          JSON.stringify(responseMessage, null, 2),
+        );
+
+        if (
+          responseMessage.tool_calls &&
+          responseMessage.tool_calls.length > 0
+        ) {
+          this.conversationHistory.push(responseMessage);
+
+          console.log(
+            `[Iteration ${iteration}] Found ${responseMessage.tool_calls.length} tool calls`,
+          );
+
+          for (const toolCall of responseMessage.tool_calls) {
+            const toolCallData: ToolCallEvent = {
+              id: toolCall.id,
+              name: toolCall.function.name,
+              args: JSON.parse(toolCall.function.arguments),
+              status: "running",
+              timestamp: Date.now(),
+            };
+
+            callbacks.onToolCall(toolCallData);
+
+            try {
+              const result = await this.executeToolCall(
+                toolCall.function.name,
+                JSON.parse(toolCall.function.arguments),
+                callbacks,
+              );
+
+              console.log(`[Tool ${toolCall.function.name}] Success:`, result);
+              callbacks.onToolCall({
+                ...toolCallData,
+                status: "completed",
+                result,
+              });
+
+              this.conversationHistory.push({
+                role: "tool",
+                tool_call_id: toolCall.id,
+                content: result,
+              });
+            } catch (error: any) {
+              const errorMessage = error?.message || String(error);
+
+              console.error(
+                `[Tool ${toolCall.function.name}] Error:`,
+                errorMessage,
+              );
+
+              callbacks.onToolCall({
+                ...toolCallData,
+                status: "error",
+                result: errorMessage,
+              });
+
+              this.conversationHistory.push({
+                role: "tool",
+                tool_call_id: toolCall.id,
+                content: `Error: ${errorMessage}`,
+              });
+            }
+          }
+
+          continue;
+        }
+
         if (responseMessage.content) {
+          this.conversationHistory.push(responseMessage);
           callbacks.onContent(responseMessage.content);
         }
+        break;
+      } catch (error: any) {
+        const errorMessage = error?.message || String(error);
+        callbacks.onContent(`\n\nError: ${errorMessage}\n`);
+        throw error;
       }
-    } catch (error: any) {
-      const errorMessage = error?.message || String(error);
-      callbacks.onContent(`\n\nError: ${errorMessage}\n\nCheck API key`);
-      throw error;
+    }
+
+    if (iteration >= maxIterations) {
+      callbacks.onContent("\n\n[Agent reached maximum iteration limit]");
     }
   }
 
@@ -211,24 +271,120 @@ Always use these tools when the user's request involves file operations or comma
     callbacks: StreamCallbacks,
   ): Promise<string> {
     switch (name) {
-      case "read_file":
-        return `File: ${args.path}\n\n\`\`\`\n// This is mock file content\nconst x = 1;\nconsole.log(x);\n\`\`\``;
+      case "read_file": {
+        const filePath = path.resolve(
+          this.workingDirectory,
+          args.path as string,
+        );
 
-      case "write_file":
-        const fileDiff: FileDiffEvent = {
-          path: args.path as string,
-          original: "// Original content\nconst x = 1;",
-          modified: args.content as string,
-          timestamp: Date.now(),
-        };
-        callbacks.onFileDiff(fileDiff);
-        return `Successfully wrote to ${args.path}`;
+        if (!filePath.startsWith(this.workingDirectory)) {
+          throw new Error("Access denied: path outside working directory");
+        }
 
-      case "execute_command":
-        return `$ ${args.command}\nCommand executed successfully\nOutput: Hello World`;
+        try {
+          const content = await fs.readFile(filePath, "utf-8");
+          return `File: ${args.path}\n\n\`\`\`\n${content}\n\`\`\``;
+        } catch (error: any) {
+          throw new Error(`Failed to read file: ${error.message}`);
+        }
+      }
+
+      case "write_file": {
+        const filePath = path.resolve(
+          this.workingDirectory,
+          args.path as string,
+        );
+
+        if (!filePath.startsWith(this.workingDirectory)) {
+          throw new Error("Access denied: path outside working directory");
+        }
+
+        let originalContent = "";
+        try {
+          originalContent = await fs.readFile(filePath, "utf-8");
+        } catch {}
+
+        try {
+          // Create directories if needed
+          await fs.mkdir(path.dirname(filePath), { recursive: true });
+          await fs.writeFile(filePath, args.content as string, "utf-8");
+
+          const fileDiff: FileDiffEvent = {
+            path: args.path as string,
+            original: originalContent,
+            modified: args.content as string,
+            timestamp: Date.now(),
+          };
+          callbacks.onFileDiff(fileDiff);
+
+          return `Successfully wrote ${(args.content as string).length} bytes to ${args.path}`;
+        } catch (error: any) {
+          throw new Error(`Failed to write file: ${error.message}`);
+        }
+      }
+
+      case "execute_command": {
+        const command = args.command as string;
+
+        const dangerousPatterns = [
+          /rm\s+-rf\s+\//,
+          /format\s+/i,
+          /mkfs/,
+          /dd\s+if=/,
+          /:\(\)\{\s*:\|:&\s*\};:/,
+        ];
+
+        if (dangerousPatterns.some((pattern) => pattern.test(command))) {
+          throw new Error("Command blocked for security reasons");
+        }
+
+        try {
+          const { stdout, stderr } = await execAsync(command, {
+            cwd: this.workingDirectory,
+            timeout: 30000,
+            maxBuffer: 1024 * 1024,
+          });
+
+          return `$ ${command}\n${stdout}${stderr ? `\nStderr: ${stderr}` : ""}`.trim();
+        } catch (error: any) {
+          throw new Error(`Command failed: ${error.message}`);
+        }
+      }
+
+      case "list_directory": {
+        const dirPath = args.path
+          ? path.resolve(this.workingDirectory, args.path as string)
+          : this.workingDirectory;
+
+        if (!dirPath.startsWith(this.workingDirectory)) {
+          throw new Error("Access denied: path outside working directory");
+        }
+
+        try {
+          const entries = await fs.readdir(dirPath, { withFileTypes: true });
+          const listing = entries
+            .map(
+              (entry) =>
+                `${entry.isDirectory() ? "[DIR]" : "[FILE]"} ${entry.name}`,
+            )
+            .join("\n");
+
+          return `Directory: ${args.path || "."}\n\n${listing}`;
+        } catch (error: any) {
+          throw new Error(`Failed to list directory: ${error.message}`);
+        }
+      }
 
       default:
-        return `Unknown tool: ${name}`;
+        throw new Error(`Unknown tool: ${name}`);
     }
+  }
+
+  public resetConversation(): void {
+    this.conversationHistory = [];
+  }
+
+  public getConversationHistory(): Groq.Chat.Completions.ChatCompletionMessageParam[] {
+    return [...this.conversationHistory];
   }
 }

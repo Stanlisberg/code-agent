@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
         let agent;
         switch (agentType) {
           case "groq":
-            agent = new GroqAgent();
+            agent = new GroqAgent(process.cwd());
             break;
           case "codex":
             agent = new CodexAgent();
