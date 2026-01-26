@@ -42,10 +42,10 @@ export default function Home() {
       <div className="border-t border-border">
         {/* <PromptInput onSubmit={submitToAll} /> */}
         <PromptInput
-          // onSubmit={(prompt, files) => {
-          //   submitToAll(prompt, files);
-          // }}
-          onSubmit={(prompt, files) => submitToAgent("llama", prompt, files)}
+          onSubmit={(prompt, files) => {
+            submitToAll(prompt, files);
+          }}
+          // onSubmit={(prompt, files) => submitToAgent("llama", prompt, files)}
         />
       </div>
     </main>
