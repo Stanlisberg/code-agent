@@ -28,7 +28,7 @@ export interface Message {
   toolCalls?: ToolCall[];
   fileDiffs?: FileDiff[];
   timestamp: number;
-  isStreaming?: boolean; // Add this to track streaming messages
+  isStreaming?: boolean;
   error?: string;
 }
 
@@ -55,6 +55,7 @@ interface AgentStore {
   updateToolCall: (agent: AgentType, toolCall: ToolCall) => void;
   setProcessing: (agent: AgentType, processing: boolean) => void;
   setConnected: (agent: AgentType, connected: boolean) => void;
+  clearToolCalls: (agent: AgentType) => void;
 }
 
 const initialAgentState = (name: string, type: AgentType): AgentState => ({
@@ -93,7 +94,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     addMessage(agentType, userMessage);
     setProcessing(agentType, true);
 
-    // Create streaming assistant message immediately
+    // Create the streaming assistant message immediately
     const assistantMessageId = crypto.randomUUID();
     const assistantMessage: Message = {
       id: assistantMessageId,
@@ -141,12 +142,28 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
             const event = JSON.parse(data);
 
             if (event.type === "content") {
-              // Update the message content in real-time
               updateMessage(agentType, assistantMessageId, event.content);
             } else if (event.type === "tool_call") {
+              console.log("Tool call received:", event.toolCall);
               get().updateToolCall(agentType, event.toolCall);
             } else if (event.type === "file_diff") {
-              // Handle file diffs
+              console.log("File diff received:", event.diff);
+              set((state) => ({
+                agents: {
+                  ...state.agents,
+                  [agentType]: {
+                    ...state.agents[agentType],
+                    messages: state.agents[agentType].messages.map((msg) =>
+                      msg.id === assistantMessageId
+                        ? {
+                            ...msg,
+                            fileDiffs: [...(msg.fileDiffs || []), event.diff],
+                          }
+                        : msg,
+                    ),
+                  },
+                },
+              }));
             } else if (event.type === "error") {
               console.error(`Error from ${agentType}:`, event.error);
               const errorMessage =
@@ -160,7 +177,6 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
         }
       }
 
-      // Mark message as no longer streaming
       set((state) => ({
         agents: {
           ...state.agents,
@@ -176,13 +192,6 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       }));
     } catch (error) {
       console.error(`Error with ${agentType}:`, error);
-      // // Update the assistant message with error
-      // updateMessage(
-      //   agentType,
-      //   assistantMessageId,
-      //   `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
-      // );
-
       const errorMessage =
         error instanceof Error ? error.message : "Unknown error";
 
@@ -208,15 +217,14 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       }));
     } finally {
       setProcessing(agentType, false);
-      set((state) => ({
-        agents: {
-          ...state.agents,
-          [agentType]: {
-            ...state.agents[agentType],
-            currentToolCalls: [],
-          },
-        },
-      }));
+      // set((state) => ({
+      //   agents: {
+      //     ...state.agents,
+      //     [agentType]: {
+      //       ...state.agents[agentType],
+      //     },
+      //   },
+      // }));
     }
   },
 
@@ -285,6 +293,14 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
       agents: {
         ...state.agents,
         [agent]: { ...state.agents[agent], isConnected: connected },
+      },
+    })),
+
+  clearToolCalls: (agent) =>
+    set((state) => ({
+      agents: {
+        ...state.agents,
+        [agent]: { ...state.agents[agent], currentToolCalls: [] },
       },
     })),
 }));

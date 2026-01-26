@@ -115,7 +115,6 @@ export function MessageBubble({ message, color }: MessageBubbleProps) {
           </div>
         )}
 
-        {/* Timestamp */}
         <p className="text-xs text-muted-foreground mt-2">
           {new Date(message.timestamp).toLocaleTimeString()}
         </p>

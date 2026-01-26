@@ -63,7 +63,6 @@ export function PromptInput({ onSubmit }: PromptInputProps) {
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
     >
-      {/* File attachments */}
       <AnimatePresence>
         {files.length > 0 && (
           <motion.div
@@ -107,8 +106,8 @@ export function PromptInput({ onSubmit }: PromptInputProps) {
         )}
       </AnimatePresence>
 
-      {/* Input area */}
-      <div className="flex justify-between items-center gap-3 border border-white border-solid">
+      {/* Input section */}
+      <div className="flex justify-between items-center gap-3">
         <input
           type="file"
           ref={fileInputRef}
@@ -160,9 +159,8 @@ export function PromptInput({ onSubmit }: PromptInputProps) {
         </button>
       </div>
 
-      {/* Hint */}
       <p className="text-xs text-muted-foreground mt-2 text-center">
-        All rights reserved. © 2026 Stanlisberg Dev
+        Coddy. © 2026
       </p>
     </div>
   );

@@ -47,9 +47,15 @@ export async function POST(request: NextRequest) {
             console.log("Content chunk:", content);
             send({ type: "content", content });
           },
-          onToolCall: (toolCall: object) =>
-            send({ type: "tool_call", toolCall }),
-          onFileDiff: (diff: object) => send({ type: "file_diff", diff }),
+          onToolCall: (toolCall: object) => {
+            console.log("Tool call:", toolCall);
+            send({ type: "tool_call", toolCall });
+          },
+
+          onFileDiff: (diff: object) => {
+            console.log("File diff:", diff);
+            send({ type: "file_diff", diff });
+          },
         });
 
         controller.enqueue(encoder.encode("data: [DONE]\n\n"));

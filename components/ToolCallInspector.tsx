@@ -46,7 +46,6 @@ export function ToolCallInspector({ toolCalls }: ToolCallInspectorProps) {
             key={tool.id}
             className="border border-border rounded-lg overflow-hidden"
           >
-            {/* Header */}
             <button
               onClick={() => setExpandedId(isExpanded ? null : tool.id)}
               className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/50 transition-colors"
@@ -55,7 +54,7 @@ export function ToolCallInspector({ toolCalls }: ToolCallInspectorProps) {
                 <ChevronRight
                   className={cn(
                     "w-4 h-4 transition-transform",
-                    isExpanded && "rotate-90"
+                    isExpanded && "rotate-90",
                   )}
                 />
                 <span className="font-mono text-sm">{tool.name}</span>
@@ -65,7 +64,7 @@ export function ToolCallInspector({ toolCalls }: ToolCallInspectorProps) {
                   className={cn(
                     "w-4 h-4",
                     status.color,
-                    tool.status === "running" && "animate-spin"
+                    tool.status === "running" && "animate-spin",
                   )}
                 />
                 <span className={cn("text-xs", status.color)}>
@@ -74,7 +73,6 @@ export function ToolCallInspector({ toolCalls }: ToolCallInspectorProps) {
               </div>
             </button>
 
-            {/* Expanded content */}
             <AnimatePresence>
               {isExpanded && (
                 <motion.div
@@ -84,7 +82,6 @@ export function ToolCallInspector({ toolCalls }: ToolCallInspectorProps) {
                   className="overflow-hidden"
                 >
                   <div className="px-4 pb-4 space-y-3">
-                    {/* Arguments */}
                     <div>
                       <p className="text-xs text-muted-foreground mb-1">
                         Arguments
@@ -94,7 +91,6 @@ export function ToolCallInspector({ toolCalls }: ToolCallInspectorProps) {
                       </pre>
                     </div>
 
-                    {/* Result */}
                     {tool.result && (
                       <div>
                         <p className="text-xs text-muted-foreground mb-1">
@@ -106,7 +102,6 @@ export function ToolCallInspector({ toolCalls }: ToolCallInspectorProps) {
                       </div>
                     )}
 
-                    {/* Timestamp */}
                     <p className="text-xs text-muted-foreground">
                       {new Date(tool.timestamp).toLocaleTimeString()}
                     </p>

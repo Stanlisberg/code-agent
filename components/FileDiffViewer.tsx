@@ -75,7 +75,7 @@ export function FileDiffViewer({ diffs }: FileDiffViewerProps) {
               </div>
             </button>
 
-            {/* Diff content */}
+            {/* Content */}
             {isExpanded && (
               <div className="border-t border-border bg-muted/30 overflow-x-auto">
                 <pre className="text-xs terminal-output">

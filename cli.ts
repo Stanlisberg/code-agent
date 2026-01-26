@@ -21,17 +21,17 @@ console.log(`
 ║  Starting server on http://localhost:${PORT}                   ║
 ║                                                              ║
 ║  Agents:                                                     ║
-║  • Claude Code (Anthropic)                                   ║
+║  • Groq (Groq)                                   ║
 ║  • Codex (OpenAI)                                            ║
-║  • Gemini CLI (Google)                                       ║
+║  • Llama (Meta)                                       ║
 ╚══════════════════════════════════════════════════════════════╝
 `);
 
 // Check for required API keys
 const requiredKeys = [
   "ANTHROPIC_API_KEY",
-  "OPENAI_API_KEY",
-  "GOOGLE_API_KEY",
+  "OPENROUTER_API_KEY",
+  "GROQ_API_KEY",
 ];
 
 const missingKeys = requiredKeys.filter((key) => !process.env[key]);

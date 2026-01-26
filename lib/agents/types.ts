@@ -30,6 +30,6 @@ export interface Agent {
   stream(
     prompt: string,
     files: FileAttachment[],
-    callbacks: StreamCallbacks
+    callbacks: StreamCallbacks,
   ): Promise<void>;
 }

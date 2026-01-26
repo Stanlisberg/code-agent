@@ -1,19 +1,19 @@
 # Multi-Agent Coding Interface
 
-A unified interface for interacting with multiple AI coding agents: **Claude Code**, **OpenAI Codex**, and **Gemini CLI**.
+A unified interface for interacting with multiple AI coding agents: **Groq**, **OpenAI Codex**, and **Meta Llama**.
 
 ## Features
 
-- 🤖 **Multi-Agent Support**: Submit prompts to Claude, Codex, and Gemini simultaneously
-- 📎 **Multi-Modal Input**: Attach images and code files to your prompts
-- 🔧 **Tool Call Inspection**: See what tools each agent is calling in real-time
-- 📝 **File Diff Viewer**: Inspect file changes with syntax-highlighted diffs
-- ⚡ **Streaming Responses**: Real-time token streaming from all agents
-- 📦 **Bun Executable**: Package as a standalone executable
+-  **Multi-Agent Support**: Submit prompts to Claude, Codex, and Gemini simultaneously
+-  **Multi-Modal Input**: Attach images and code files to your prompts
+-  **Tool Call Inspection**: See what tools each agent is calling in real-time
+-  **File Diff Viewer**: Inspect file changes with syntax-highlighted diffs
+-  **Streaming Responses**: Real-time token streaming from all agents
+-  **Bun Executable**: Package as a standalone executable
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) v1.1.0 or higher
+- [Bun](https://bun.sh) v1.3.6 
 - API keys for the agents you want to use
 
 ## Quick Start
@@ -22,7 +22,7 @@ A unified interface for interacting with multiple AI coding agents: **Claude Cod
 
 ```bash
 # Copy the local-project folder to your machine
-cd local-project
+cd code-agent
 
 # Install dependencies
 bun install
@@ -31,16 +31,16 @@ bun install
 ### 2. Configure Environment
 
 ```bash
-# Copy the example env file
-cp .env.example .env
+# Copy the local env file
+cp .env.local
 
-# Edit .env and add your API keys
+# Edit .env.local and add your API keys
 ```
 
 Required API keys:
-- `ANTHROPIC_API_KEY` - [Get from Anthropic Console](https://console.anthropic.com/)
+- `OPENROUTER_API_KEY` - [Get from OpenRouter platform](https://openrouter.ai/keys)
+- `Groq_API_KEY` - [Get from Groq platform](console.groq.com/keys)
 - `OPENAI_API_KEY` - [Get from OpenAI Platform](https://platform.openai.com/api-keys)
-- `GOOGLE_API_KEY` - [Get from Google AI Studio](https://aistudio.google.com/app/apikey)
 
 ### 3. Run Development Server
 
@@ -50,7 +50,12 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### 4. Build for Production
+### 4. Test with this prompt  on your chat interface
+
+Create a file called demo.txt with content "Hello World", 
+then read it back and show me the diff.
+
+### 5. Build for Production
 
 ```bash
 # Build Next.js app
@@ -73,41 +78,6 @@ bun run compile
 ```
 
 The executable includes the Bun runtime, so users don't need Bun installed.
-
-## Project Structure
-
-```
-local-project/
-├── src/
-│   ├── app/                    # Next.js App Router
-│   │   ├── api/agent/route.ts  # Agent API endpoint
-│   │   ├── globals.css         # Global styles
-│   │   ├── layout.tsx          # Root layout
-│   │   └── page.tsx            # Main page
-│   ├── components/             # React components
-│   │   ├── AgentPanel.tsx      # Individual agent panel
-│   │   ├── FileDiffViewer.tsx  # Diff visualization
-│   │   ├── MessageBubble.tsx   # Chat messages
-│   │   ├── PromptInput.tsx     # Multi-modal input
-│   │   └── ToolCallInspector.tsx
-│   ├── lib/
-│   │   ├── agents/             # Agent implementations
-│   │   │   ├── claude.ts
-│   │   │   ├── codex.ts
-│   │   │   ├── gemini.ts
-│   │   │   └── types.ts
-│   │   ├── bun-sandbox.ts      # Secure code execution
-│   │   ├── bun-terminal.ts     # Embedded terminal
-│   │   └── utils.ts
-│   ├── store/
-│   │   └── agentStore.ts       # Zustand state management
-│   └── cli.ts                  # CLI entry point
-├── .env.example
-├── next.config.ts
-├── package.json
-├── tailwind.config.ts
-└── tsconfig.json
-```
 
 ## Bun-Specific Features
 
@@ -141,29 +111,24 @@ const result = await runInSandbox(
 
 The current implementation uses the SDKs directly. To connect to the actual CLI tools:
 
-### Claude Code (via MCP)
-
+### Groq CLI
 ```typescript
-// Use the Model Context Protocol client
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+// Run as subprocess
+import { spawn } from "bun";
+const proc = spawn(["groq", "--json-output", prompt]);
 ```
 
 ### Codex CLI
-
 ```typescript
 // Run as subprocess
 import { spawn } from "bun";
 const proc = spawn(["codex", "--json-output", prompt]);
 ```
 
-### Gemini CLI
-
+### Llama CLI
 ```typescript
 // Run as subprocess
 import { spawn } from "bun";
-const proc = spawn(["gemini", "chat", "--output-format=json"]);
+const proc = spawn(["llama", "--json-output", prompt]);
 ```
 
-## License
-
-MIT
