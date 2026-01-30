@@ -1,7 +1,7 @@
 import { showErrorToast } from "@/utils/toast";
 import { create } from "zustand";
 
-export type AgentType = "groq" | "codex" | "llama";
+export type AgentType = "groq" | "gemini" | "llama";
 export type ToolCallStatus = "pending" | "running" | "completed" | "error";
 
 export interface ToolCall {
@@ -70,7 +70,7 @@ const initialAgentState = (name: string, type: AgentType): AgentState => ({
 export const useAgentStore = create<AgentStore>((set, get) => ({
   agents: {
     groq: initialAgentState("Groq Agent", "groq"),
-    codex: initialAgentState("OpenAI Codex", "codex"),
+    gemini: initialAgentState("Gemini CLI", "gemini"),
     llama: initialAgentState("Meta Llama", "llama"),
   },
 
@@ -166,10 +166,28 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
               }));
             } else if (event.type === "error") {
               console.error(`Error from ${agentType}:`, event.error);
-              const errorMessage =
-                event?.error?.error?.message || "Failed to get response.";
+              // const errorMessage = event?.error?.error?.message || "Failed to get response.";
+              const errorMessage = event.error || "Failed to get response.";
 
               showErrorToast(`${agentType} error: ${errorMessage}`);
+              
+              set((state) => ({
+                agents: {
+                  ...state.agents,
+                  [agentType]: {
+                    ...state.agents[agentType],
+                    messages: state.agents[agentType].messages.map((msg) =>
+                      msg.id === assistantMessageId
+                        ? {
+                            ...msg,
+                            isStreaming: false,
+                            error: errorMessage,
+                          }
+                        : msg,
+                    ),
+                  },
+                },
+              }));
             }
           } catch (e) {
             console.error("Failed to parse SSE data:", e, "Data:", data);
@@ -232,7 +250,7 @@ export const useAgentStore = create<AgentStore>((set, get) => ({
     const { submitToAgent } = get();
     await Promise.all([
       submitToAgent("groq", prompt, files),
-      submitToAgent("codex", prompt, files),
+      submitToAgent("gemini", prompt, files),
       submitToAgent("llama", prompt, files),
     ]);
   },

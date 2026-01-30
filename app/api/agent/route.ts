@@ -1,14 +1,57 @@
 import { NextRequest } from "next/server";
-import { CodexAgent } from "@/lib/agents/codex";
-// import { GeminiAgent } from "@/lib/agents/gemini";
-// import { ClaudeAgent } from "@/lib/agents/claude";
 import { OpenRouterByLlamaAgent } from "@/lib/agents/openrouter";
 import { GroqAgent } from "@/lib/agents/groq";
+import { tmpdir } from "os";
+import { join } from "path";
+import { mkdir } from "fs/promises";
+import { GeminiCLIAgent } from "@/lib/agents/gemini";
+
+
+
+function getErrorMessage(error: any): string {
+  const errorString = String(error);
+  
+  // Gemini quota errors
+  if (errorString.includes("quota") || errorString.includes("429")) {
+    return "Rate limit exceeded. Please wait a few minutes before trying again.";
+  }
+  
+  // Authentication errors
+  if (errorString.includes("401") || errorString.includes("authentication")) {
+    return "Invalid API key. Please check your configuration.";
+  }
+  
+  // Network errors
+  if (errorString.includes("ECONNREFUSED") || errorString.includes("fetch")) {
+    return "Unable to connect to the AI service. Please check your internet connection.";
+  }
+  
+  // Extract the main error message if it's a structured error
+  if (error?.message) {
+    // If the message contains the verbose error, try to extract just the key part
+    const message = error.message;
+    
+    // Extract just the first sentence or line
+    const firstLine = message.split('\n')[0];
+    const firstSentence = firstLine.split('.')[0] + '.';
+    
+
+    if (firstSentence.length > 150) {
+      if (message.includes("quota")) return "Rate limit exceeded.";
+      if (message.includes("401")) return "Invalid API key.";
+      return "An error occurred while processing your request.";
+    }
+    
+    return firstSentence;
+  }
+  
+  return "An error occurred. Please try again.";
+}
 
 export async function POST(request: NextRequest) {
   const formData = await request.formData();
   const prompt = formData.get("prompt") as string;
-  const agentType = formData.get("agent") as "groq" | "codex" | "llama";
+  const agentType = formData.get("agent") as "groq" | "gemini" | "llama";
   const files = formData.getAll("files") as File[];
 
   const encoder = new TextEncoder();
@@ -19,13 +62,34 @@ export async function POST(request: NextRequest) {
       };
 
       try {
+        let workDir: string;
+
+        if (process.env.AGENT_WORK_DIR) {
+          workDir = process.env.AGENT_WORK_DIR;
+        } else if (
+          process.env.VERCEL ||
+          process.cwd().startsWith("/var/task")
+        ) {
+          workDir = join(tmpdir(), "agent-workspace", Date.now().toString());
+        } else {
+          workDir = join(process.cwd(), "agent-workspace");
+        }
+
+        console.log(`[Route] Working directory: ${workDir}`);
+        console.log(`[Route] Current directory: ${process.cwd()}`);
+
+        await mkdir(workDir, { recursive: true });
+
+        console.log(`[Agent] Using working directory: ${workDir}`);
+
         let agent;
         switch (agentType) {
           case "groq":
-            agent = new GroqAgent(process.cwd());
+            // agent = new GroqAgent(process.cwd());
+            agent = new GroqAgent(workDir);
             break;
-          case "codex":
-            agent = new CodexAgent();
+          case "gemini":
+            agent = new GeminiCLIAgent(workDir);
             break;
           case "llama":
             agent = new OpenRouterByLlamaAgent();
@@ -61,7 +125,9 @@ export async function POST(request: NextRequest) {
         controller.enqueue(encoder.encode("data: [DONE]\n\n"));
       } catch (error) {
         console.error("Agent error:", error);
-        send({ type: "error", error: String(error) });
+         const cleanError = getErrorMessage(error);
+        // send({ type: "error", error: String(error) });
+         send({ type: "error", error: cleanError });
       } finally {
         controller.close();
       }

@@ -42,12 +42,23 @@ Available tools:
 - read_file: Read any file from the file system
 - write_file: Create or modify files (creates directories automatically)
 - execute_command: Run shell commands (with security restrictions)
+- list_directory: List files and directories in a given path
 
 Working directory: ${this.workingDirectory}
 
-When users ask you to perform file operations or run commands, use these tools.
-Think step-by-step and use multiple tool calls if needed to accomplish complex tasks.
-Always use tools to perform actions - don't just explain what should be done.`,
+
+IMPORTANT INSTRUCTIONS:
+1. When users ask you to perform file operations, use the tools to do it
+2. After successfully completing a task, RESPOND with a summary - don't keep calling tools
+3. If a tool call succeeds, move on to the next step or finish
+4. Don't repeat the same tool call multiple times
+5. After writing a file, you're DONE - just confirm success
+
+Example workflow:
+- User: "Create file test.txt with content X"
+- You: Call write_file tool
+- Tool returns: "Successfully wrote..."
+- You: "I've created test.txt with your content" (STOP HERE - don't call more tools)`,
       });
     }
 

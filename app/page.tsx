@@ -12,40 +12,41 @@ export default function Home() {
       {/* Header */}
       <header className="border-b border-border px-6 py-4">
         <h1 className="text-xl font-semibold tracking-tight">
-          Multi-Agent Coding Interface
+          Agent Coding Interface
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Groq • Codex • Meta Llama
+          {/* Groq • Codex • Meta Llama */}
+          {/* Gemini CLI */}
         </p>
       </header>
 
-      {/* Agent Panels */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-0.5 bg-border overflow-hidden">
-        <AgentPanel
+      {/* Custom Panels */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-1 gap-0.5 bg-border overflow-hidden">
+        {/* <AgentPanel
           agent={agents.groq}
           color="claude"
           onSubmit={(prompt, files) => submitToAgent("groq", prompt, files)}
-        />
+        /> */}
         <AgentPanel
-          agent={agents.codex}
+          agent={agents.gemini}
           color="codex"
-          onSubmit={(prompt, files) => submitToAgent("codex", prompt, files)}
+          onSubmit={(prompt, files) => submitToAgent("gemini", prompt, files)}
         />
-        <AgentPanel
+        {/* <AgentPanel
           agent={agents.llama}
           color="gemini"
           onSubmit={(prompt, files) => submitToAgent("llama", prompt, files)}
-        />
+        /> */}
       </div>
 
       {/* Input  section*/}
       <div className="border-t border-border">
         {/* <PromptInput onSubmit={submitToAll} /> */}
         <PromptInput
-          onSubmit={(prompt, files) => {
-            submitToAll(prompt, files);
-          }}
-          // onSubmit={(prompt, files) => submitToAgent("groq", prompt, files)}
+          // onSubmit={(prompt, files) => {
+          //   submitToAll(prompt, files);
+          // }}
+          onSubmit={(prompt, files) => submitToAgent("gemini", prompt, files)}
         />
       </div>
     </main>

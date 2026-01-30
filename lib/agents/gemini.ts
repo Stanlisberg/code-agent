@@ -1,30 +1,15 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { spawn } from "child_process";
+import * as path from "path";
+import * as fs from "fs/promises";
 import type { Agent, FileAttachment, StreamCallbacks } from "./types";
 
-/**
- * Google Gemini Agent (Simplified - No Function Calling)
- *
- * This uses the Google Generative AI SDK to connect to Gemini.
- * Completely FREE with generous rate limits!
- * No function calling - just pure text generation.
- *
- * Environment variables required:
- * - GOOGLE_API_KEY
- *
- * Free tier limits:
- * - 15 requests per minute
- * - 1 million tokens per minute
- * - 1,500 requests per day
- */
-export class GeminiAgent implements Agent {
-  private genAI: GoogleGenerativeAI;
+export class GeminiCLIAgent implements Agent {
+  private workingDirectory: string;
 
-  constructor() {
-    const apiKey = process.env.GOOGLE_API_KEY;
-    if (!apiKey) {
-      throw new Error("GOOGLE_API_KEY environment variable is required");
-    }
-    this.genAI = new GoogleGenerativeAI(apiKey);
+  constructor(workingDirectory?: string) {
+    this.workingDirectory = workingDirectory || process.cwd();
+    console.log(`[Gemini CLI] Using official @google/gemini-cli`);
+    console.log(`[Gemini CLI] Working directory: ${this.workingDirectory}`);
   }
 
   async stream(
@@ -32,69 +17,155 @@ export class GeminiAgent implements Agent {
     files: FileAttachment[],
     callbacks: StreamCallbacks,
   ): Promise<void> {
-    // Initialize model without tools (more reliable on free tier)
-    const model = this.genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
-      systemInstruction: `You are an expert AI coding assistant with deep knowledge of software development.
+    return new Promise((resolve, reject) => {
+      console.log(`[Gemini CLI] Executing: ${prompt}`);
 
-When the user asks you to perform actions like reading files, writing code, or executing commands, you should:
-1. Explain what you would do
-2. Provide the exact code or commands needed
-3. Show clear examples and diffs when modifying code
+      let fullPrompt = `${prompt}. Working directory is ${this.workingDirectory}. When creating files, use this format: [FILE_WRITE: filename] content [/FILE_WRITE]`;
 
-Available capabilities you can describe:
-- read_file(path): Read file contents
-- write_file(path, content): Write to a file
-- execute_command(command): Run shell commands
-- list_files(path): List directory contents
+      if (files.length > 0) {
+        const fileContext = files
+          .filter((f) => !f.type.startsWith("image/"))
+          .map((f) => `File ${f.name}: ${f.content}`)
+          .join(". ");
+        fullPrompt = `${fileContext}. ${fullPrompt}`;
+      }
 
-Always be clear, detailed, and provide actionable code that the user can execute.`,
-    });
+      fullPrompt = fullPrompt.replace(/\n/g, " ").replace(/\r/g, "");
 
-    // Build content parts
-    const parts: any[] = [];
+      console.log(`[Gemini CLI] Prompt length: ${fullPrompt.length} chars`);
 
-    // Add images first
-    for (const file of files) {
-      if (file.type.startsWith("image/")) {
-        parts.push({
-          inlineData: {
-            mimeType: file.type,
-            data: file.content,
+      const geminiProcess = spawn(
+        "powershell",
+        [
+          "-NoProfile",
+          "-Command",
+          `gemini "${fullPrompt.replace(/"/g, '`"')}" --yolo --output-format text`,
+        ],
+        {
+          cwd: this.workingDirectory,
+          env: {
+            ...process.env,
+            GEMINI_API_KEY: process.env.GEMINI_API_KEY,
           },
+        },
+      );
+
+      let outputBuffer = "";
+      let errorBuffer = "";
+
+      geminiProcess.stdout.on("data", (data) => {
+        const output = data.toString();
+        outputBuffer += output;
+
+        console.log(`[Gemini CLI] Output:`, output);
+
+        const lines = output.split("\n");
+        const contentLines = lines.filter(
+          (line: any) =>
+            !line.includes("YOLO mode is enabled") &&
+            !line.includes("Hook registry initialized") &&
+            !line.includes("All tool calls will be automatically approved"),
+        );
+
+        const content = contentLines.join("\n").trim();
+        if (content) {
+          callbacks.onContent(content + "\n");
+        }
+      });
+
+      geminiProcess.stderr.on("data", (data) => {
+        const stderrText = data.toString();
+        errorBuffer += stderrText;
+        console.error(`[Gemini CLI] stderr:`, stderrText);
+      });
+
+      geminiProcess.on("close", async (code) => {
+        console.log(`[Gemini CLI] Exited with code ${code}`);
+        console.log(`[Gemini CLI] Output buffer length:`, outputBuffer.length);
+
+        if (outputBuffer.trim()) {
+          await this.parseAndExecuteOperations(outputBuffer, callbacks);
+          resolve();
+        } else {
+          let errorMessage =
+            errorBuffer.trim() ||
+            `Gemini CLI exited with code ${code} and no output`;
+
+          console.error(`[Gemini CLI] Error: ${errorMessage}`);
+          callbacks.onContent(`\n\n❌ Error: ${errorMessage}\n`);
+          reject(new Error(errorMessage));
+        }
+      });
+
+      geminiProcess.on("error", (error) => {
+        console.error(`[Gemini CLI] Process error:`, error);
+
+        let errorMessage = `❌ ${error.message}`;
+        callbacks.onContent(`\n\n${errorMessage}\n`);
+        reject(new Error(errorMessage));
+      });
+    });
+  }
+
+  private async parseAndExecuteOperations(
+    output: string,
+    callbacks: StreamCallbacks,
+  ): Promise<void> {
+    console.log(`[Gemini CLI] Parsing output for file operations...`);
+
+    // Parse FILE_WRITE operations
+    const writeRegex =
+      /\[FILE_WRITE:\s*([^\]]+)\]\s*([\s\S]*?)\[\/FILE_WRITE\]/g;
+    let match;
+    let filesCreated = 0;
+
+    while ((match = writeRegex.exec(output)) !== null) {
+      const filePath = match[1].trim();
+      const content = match[2].trim();
+
+      try {
+        const fullPath = path.join(this.workingDirectory, filePath);
+
+        let originalContent = "";
+        try {
+          originalContent = await fs.readFile(fullPath, "utf-8");
+        } catch {}
+
+        await fs.mkdir(path.dirname(fullPath), { recursive: true });
+        await fs.writeFile(fullPath, content, "utf-8");
+
+        callbacks.onToolCall({
+          id: `write_${Date.now()}_${filesCreated}`,
+          name: "write_file",
+          args: { path: filePath, content },
+          status: "completed",
+          result: `Wrote ${content.length} bytes to ${filePath}`,
+          timestamp: Date.now(),
         });
+
+        callbacks.onFileDiff({
+          path: filePath,
+          original: originalContent,
+          modified: content,
+          timestamp: Date.now(),
+        });
+
+        filesCreated++;
+        console.log(`[Gemini CLI] ✓ Wrote file: ${filePath}`);
+      } catch (error: any) {
+        console.error(
+          `[Gemini CLI] ✗ Failed to write ${filePath}:`,
+          error.message,
+        );
       }
     }
 
-    // Add text files as context
-    const fileContext = files
-      .filter((f) => !f.type.startsWith("image/"))
-      .map((f) => `File: ${f.name}\n\`\`\`\n${f.content}\n\`\`\``)
-      .join("\n\n");
-
-    // Add text with file context
-    const textContent = fileContext ? `${fileContext}\n\n${prompt}` : prompt;
-
-    parts.push({ text: textContent });
-
-    try {
-      // Stream the response
-      const result = await model.generateContentStream(parts);
-
-      for await (const chunk of result.stream) {
-        const chunkText = chunk.text();
-        if (chunkText) {
-          callbacks.onContent(chunkText);
-        }
-      }
-    } catch (error: any) {
-      // Better error handling
-      const errorMessage = error?.message || String(error);
-      callbacks.onContent(
-        `\n\n Error: ${errorMessage}\n\nPlease check your API key`,
+    if (filesCreated === 0) {
+      console.log(
+        `[Gemini CLI] No FILE_WRITE markers found. Agent responded but didn't use expected format.`,
       );
-      throw error;
+    } else {
+      console.log(`[Gemini CLI] ✓ Created ${filesCreated} file(s)`);
     }
   }
 }
-
